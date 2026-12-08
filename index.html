@@ -17,11 +17,12 @@
   }
   header {
     background: #1f2833;
-    padding: 12px 24px;
+    padding: 10px 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
     border-bottom: 2px solid #45a29e;
+    flex-shrink: 0;
   }
   .header-left {
     display: flex;
@@ -31,10 +32,10 @@
   .theme-title {
     background: linear-gradient(90deg, #ff4b2b, #ff416c);
     color: #fff;
-    padding: 4px 14px;
+    padding: 5px 16px;
     border-radius: 6px;
     font-weight: bold;
-    font-size: 16px;
+    font-size: 18px;
     letter-spacing: 1px;
   }
   .header-right {
@@ -43,10 +44,10 @@
     gap: 12px;
   }
   .status-badge {
-    padding: 6px 16px;
+    padding: 6px 18px;
     border-radius: 20px;
     font-weight: bold;
-    font-size: 16px;
+    font-size: 17px;
     background: #45a29e;
     color: #0b0c10;
   }
@@ -60,75 +61,82 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    padding: 30px 40px;
+    padding: 20px 30px;
     position: relative;
+    overflow: hidden;
   }
   .question-box {
-    width: 90%;
-    max-width: 1200px;
-    min-height: 260px;
+    width: 95%;
+    max-width: 1550px;
+    min-height: 360px;
+    max-height: 55vh;
     background: #141920;
-    border: 4px solid #45a29e;
-    border-radius: 16px;
-    padding: 36px 40px;
-    font-size: 46px;
+    border: 5px solid #45a29e;
+    border-radius: 20px;
+    padding: 40px 48px;
+    font-size: clamp(42px, 4.2vw, 68px);
     font-weight: bold;
-    line-height: 1.6;
+    line-height: 1.55;
     letter-spacing: 2px;
-    box-shadow: 0 0 30px rgba(69, 162, 158, 0.2);
+    box-shadow: 0 0 35px rgba(69, 162, 158, 0.25);
     transition: border-color 0.2s, box-shadow 0.2s;
     word-break: break-all;
+    overflow-y: auto;
   }
   .question-box.stopped {
     border-color: #f1c40f;
-    box-shadow: 0 0 40px rgba(241, 196, 15, 0.5);
+    box-shadow: 0 0 50px rgba(241, 196, 15, 0.6);
+  }
+  .question-box.wrong-flash {
+    border-color: #ff4757;
+    box-shadow: 0 0 50px rgba(255, 71, 87, 0.7);
   }
   .push-highlight {
     color: #ff6b81;
     text-decoration: underline;
     text-decoration-color: #ff4757;
-    text-underline-offset: 8px;
+    text-underline-offset: 10px;
   }
   .push-slash {
     color: #f1c40f;
     font-weight: 900;
-    margin: 0 4px;
+    margin: 0 6px;
   }
   .reveal-area {
-    width: 90%;
-    max-width: 1200px;
+    width: 95%;
+    max-width: 1550px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
-    margin-top: 24px;
-    min-height: 140px;
+    gap: 14px;
+    margin-top: 20px;
+    min-height: 160px;
   }
   .answer-panel {
-    font-size: 36px;
+    font-size: clamp(32px, 3vw, 48px);
     color: #66fcf1;
     font-weight: bold;
     background: #1f2833;
-    padding: 12px 32px;
-    border-radius: 12px;
-    border: 2px solid #45a29e;
+    padding: 14px 44px;
+    border-radius: 14px;
+    border: 3px solid #45a29e;
     display: none;
   }
   .push-point-panel {
-    font-size: 32px;
+    font-size: clamp(28px, 2.8vw, 44px);
     color: #ffffff;
     font-weight: bold;
     background: linear-gradient(135deg, #2b131d, #4a1525);
-    padding: 16px 36px;
-    border-radius: 12px;
+    padding: 16px 44px;
+    border-radius: 14px;
     border: 3px solid #ff4757;
-    box-shadow: 0 0 25px rgba(255, 71, 87, 0.45);
+    box-shadow: 0 0 30px rgba(255, 71, 87, 0.5);
     display: none;
     text-align: center;
     animation: popIn 0.25s ease-out;
   }
   .push-point-label {
-    font-size: 18px;
+    font-size: 20px;
     color: #ff9ff3;
     display: block;
     margin-bottom: 6px;
@@ -136,50 +144,72 @@
   }
   .push-point-quote {
     color: #feca57;
-    font-size: 38px;
+    font-size: clamp(32px, 3.2vw, 48px);
   }
   @keyframes popIn {
     0% { transform: scale(0.92); opacity: 0; }
     100% { transform: scale(1); opacity: 1; }
   }
+
+  /* 画面中央の〇×エフェクト */
+  .judge-overlay {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) scale(0.5);
+    font-size: 260px;
+    font-weight: 900;
+    pointer-events: none;
+    opacity: 0;
+    z-index: 200;
+    text-shadow: 0 0 40px rgba(0,0,0,0.8);
+  }
+  .judge-overlay.show {
+    animation: judgePop 0.75s ease-out forwards;
+  }
+  .judge-maru { color: #ff4757; }
+  .judge-batsu { color: #1e90ff; }
+  @keyframes judgePop {
+    0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; }
+    25% { transform: translate(-50%, -50%) scale(1.1); opacity: 1; }
+    75% { transform: translate(-50%, -50%) scale(1.0); opacity: 1; }
+    100% { transform: translate(-50%, -50%) scale(1.15); opacity: 0; }
+  }
+
   footer {
     background: #1f2833;
-    padding: 12px 24px;
+    padding: 10px 24px;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    font-size: 14px;
+    font-size: 13px;
     color: #c5c6c7;
+    flex-shrink: 0;
   }
   button, .nav-link {
     background: #45a29e;
     color: #0b0c10;
     border: none;
-    padding: 8px 14px;
+    padding: 8px 13px;
     border-radius: 5px;
     font-weight: bold;
     cursor: pointer;
-    margin-left: 6px;
+    margin-left: 5px;
     text-decoration: none;
-    font-size: 14px;
+    font-size: 13px;
     display: inline-block;
   }
   button:hover, .nav-link:hover { background: #66fcf1; }
-  button.push-btn {
-    background: #ff4757;
-    color: #fff;
-  }
-  button.push-btn:hover {
-    background: #ff6b81;
-  }
+  button.push-btn { background: #ff4757; color: #fff; }
+  button.push-btn:hover { background: #ff6b81; }
+  button.maru-btn { background: #2ecc71; color: #0b0c10; }
+  button.batsu-btn { background: #3498db; color: #fff; }
   .nav-link.secondary {
     background: #313244;
     color: #cdd6f4;
     border: 1px solid #45a29e;
   }
-  .nav-link.secondary:hover {
-    background: #45475a;
-  }
+  .nav-link.secondary:hover { background: #45475a; }
   .setup-overlay {
     position: fixed; inset: 0; background: rgba(11, 12, 16, 0.96);
     display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100;
@@ -189,11 +219,13 @@
 </head>
 <body>
 
+<div id="judgeOverlay" class="judge-overlay"></div>
+
 <div class="setup-overlay" id="setupOverlay">
-  <div class="theme-title" style="font-size: 20px; padding: 6px 20px;">STAGE QUIZ CHALLENGE</div>
-  <h1 style="color:#66fcf1; font-size: 38px; margin: 0;">⚡ 過去の僕に勝てますか？</h1>
-  <p style="color:#c5c6c7;">同期エディタで作成した <code>quiz_stage_data.json</code> を読み込んでください。</p>
-  <input type="file" id="jsonInput" accept=".json" style="font-size: 18px; padding: 10px; background: #1f2833; border-radius: 8px;">
+  <div class="theme-title" style="font-size: 22px; padding: 6px 22px;">STAGE QUIZ CHALLENGE</div>
+  <h1 style="color:#66fcf1; font-size: 42px; margin: 0;">⚡ 過去の僕に勝てますか？</h1>
+  <p style="color:#c5c6c7; font-size: 18px;">同期エディタで作成した <code>quiz_stage_data.json</code> を読み込んでください。</p>
+  <input type="file" id="jsonInput" accept=".json" style="font-size: 18px; padding: 12px; background: #1f2833; border-radius: 8px;">
   <div style="margin-top: 12px;">
     <a href="./editor.html" class="nav-link secondary">🎙️ 問題データを作成する（音声同期エディタへ）</a>
   </div>
@@ -203,8 +235,8 @@
   <div class="header-left">
     <span class="theme-title">過去の僕に勝てますか？</span>
     <div>
-      <span id="qNumber" style="font-size: 22px; font-weight: bold; color: #66fcf1;">第 1 問</span>
-      <span id="totalQ" style="color: #c5c6c7; margin-left: 8px;">/ 0 問</span>
+      <span id="qNumber" style="font-size: 24px; font-weight: bold; color: #66fcf1;">第 1 問</span>
+      <span id="totalQ" style="color: #c5c6c7; margin-left: 8px; font-size: 18px;">/ 0 問</span>
     </div>
   </div>
   <div class="header-right">
@@ -223,13 +255,15 @@
 
 <footer>
   <div>
-    <strong>操作:</strong> [Enter] 進行/停止 ｜ [R] 全文公開 ｜ [A] 答え ｜ [P] 僕の押しポイント ｜ [→] 次へ
+    <strong>操作:</strong> [Enter] 進行/停止 ｜ [O] 正解音 ｜ [X] 不正解音 ｜ [R] 全文 ｜ [A] 答え ｜ [P] 僕の押しポイント ｜ [→] 次へ
   </div>
   <div>
     <button onclick="prevQuestion()">◀ 前へ</button>
-    <button onclick="revealAll()">全文公開 (R)</button>
-    <button onclick="toggleAnswer()">答え表示 (A)</button>
-    <button class="push-btn" onclick="togglePushPoint()">⚡ 僕の押しポイント (P)</button>
+    <button class="maru-btn" onclick="playMaru()">⭕ 正解 (O)</button>
+    <button class="batsu-btn" onclick="playBatsu()">❌ 不正解 (X)</button>
+    <button onclick="revealAll()">全文 (R)</button>
+    <button onclick="toggleAnswer()">答え (A)</button>
+    <button class="push-btn" onclick="togglePushPoint()">⚡ 押しポイント (P)</button>
     <button onclick="nextQuestion()">次へ ▶</button>
   </div>
 </footer>
@@ -244,7 +278,81 @@ let isPushRevealed = false;
 let audio = new Audio();
 let rafId = null;
 
+// seフォルダ内の音声ファイル（存在すればこちらを優先再生）
+const maruSeFile = new Audio('./se/maru.mp3');
+const batsuSeFile = new Audio('./se/batsu.mp3');
+
 const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+function showJudgeMark(symbol, className) {
+  const el = document.getElementById('judgeOverlay');
+  el.textContent = symbol;
+  el.className = 'judge-overlay ' + className;
+  void el.offsetWidth; // アニメーションリセット
+  el.classList.add('show');
+}
+
+// 〇（正解）効果音：se/maru.mp3 があれば再生、無ければ「ピンポン！」合成音
+function playMaru() {
+  showJudgeMark('⭕', 'judge-maru');
+  maruSeFile.currentTime = 0;
+  maruSeFile.play().catch(() => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    // ピン（シ5）→ ポン（ソ5）
+    const notes = [
+      { freq: 987.77, start: 0, dur: 0.18 },
+      { freq: 783.99, start: 0.16, dur: 0.55 }
+    ];
+    notes.forEach(n => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(n.freq, now + n.start);
+      gain.gain.setValueAtTime(0.35, now + n.start);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + n.start + n.dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now + n.start);
+      osc.stop(now + n.start + n.dur);
+    });
+  });
+}
+
+// X（不正解）効果音：se/batsu.mp3 があれば再生、無ければ「ブブー！」合成音
+function playBatsu() {
+  showJudgeMark('❌', 'judge-batsu');
+  const box = document.getElementById('questionBox');
+  box.classList.add('wrong-flash');
+  setTimeout(() => box.classList.remove('wrong-flash'), 600);
+
+  batsuSeFile.currentTime = 0;
+  batsuSeFile.play().catch(() => {
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const now = audioCtx.currentTime;
+    // ブッ・ブー（低い矩形波＋ノコギリ波の和音）
+    const bursts = [
+      { start: 0, dur: 0.16 },
+      { start: 0.22, dur: 0.45 }
+    ];
+    bursts.forEach(b => {
+      [110, 116.5].forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now + b.start);
+        gain.gain.setValueAtTime(0.22, now + b.start);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + b.start + b.dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + b.start);
+        osc.stop(now + b.start + b.dur);
+      });
+    });
+  });
+}
+
+// 早押しボタン音
 function playBuzzerSound() {
   if (audioCtx.state === 'suspended') audioCtx.resume();
   const osc = audioCtx.createOscillator();
@@ -306,7 +414,7 @@ function loadQuestion(idx) {
   document.getElementById('qNumber').textContent = `第 ${currentIndex + 1} 問`;
   document.getElementById('totalQ').textContent = `/ ${questions.length} 問`;
   document.getElementById('questionBox').innerHTML = "";
-  document.getElementById('questionBox').classList.remove('stopped');
+  document.getElementById('questionBox').classList.remove('stopped', 'wrong-flash');
 
   const ansPanel = document.getElementById('answerPanel');
   ansPanel.style.display = 'none';
@@ -335,7 +443,6 @@ function renderQuestionText() {
     return;
   }
 
-  // 押しポイント公開時はスラッシュとハイライトで視覚化
   const pushCount = q.pushCharCount || 1;
   const beforePush = q.chars.slice(0, pushCount).join('');
   const afterPush = q.chars.slice(pushCount, revealedCount).join('');
@@ -352,6 +459,10 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     e.preventDefault();
     handleEnter();
+  } else if (e.key === 'o' || e.key === 'O') {
+    playMaru();
+  } else if (e.key === 'x' || e.key === 'X') {
+    playBatsu();
   } else if (e.key === 'a' || e.key === 'A') {
     toggleAnswer();
   } else if (e.key === 'p' || e.key === 'P') {
@@ -378,7 +489,7 @@ function handleEnter() {
     state = 'STOPPED';
     playBuzzerSound();
     document.getElementById('questionBox').classList.add('stopped');
-    updateStatus('解答権発生！（誤答ならEnterで続きから再開）', 'stopped');
+    updateStatus('解答権発生！（Oで正解 / Xで不正解 / Enterで再開）', 'stopped');
   } else if (state === 'STOPPED') {
     document.getElementById('questionBox').classList.remove('stopped');
     audio.currentTime = 0;
@@ -452,7 +563,6 @@ function togglePushPoint() {
     panel.style.display = 'none';
     renderQuestionText();
   } else {
-    // 押しポイント公開時は未公開の文字があれば全文表示してから位置を示す
     if (revealedCount < q.chars.length) {
       revealedCount = q.chars.length;
     }
