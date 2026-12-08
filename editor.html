@@ -3,40 +3,45 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>早押しクイズ 音声同期エディタ</title>
+<title>早押しクイズ 音声同期エディタ（自動解析・追従再計算対応）</title>
 <style>
   body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #1e1e2e; color: #cdd6f4; margin: 0; padding: 20px; }
-  .container { max-width: 1000px; margin: 0 auto; }
+  .container { max-width: 1050px; margin: 0 auto; }
   .top-bar { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #313244; padding-bottom: 10px; margin-bottom: 20px; }
-  h1 { color: #89b4fa; margin: 0; font-size: 26px; }
+  h1 { color: #89b4fa; margin: 0; font-size: 24px; }
   .nav-btn { background: #45a29e; color: #0b0c10; text-decoration: none; padding: 10px 16px; border-radius: 5px; font-weight: bold; font-size: 14px; }
   .nav-btn:hover { background: #66fcf1; }
   .card { background: #313244; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
   label { display: block; margin-bottom: 5px; font-weight: bold; color: #a6adc8; }
   input[type="text"], input[type="number"], textarea { width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #45475a; background: #181825; color: #fff; font-size: 16px; box-sizing: border-box; margin-bottom: 15px; }
-  button { background: #89b4fa; color: #11111b; border: none; padding: 10px 18px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px; margin-right: 8px; transition: 0.2s; }
+  button { background: #89b4fa; color: #11111b; border: none; padding: 10px 16px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px; margin-right: 6px; transition: 0.2s; }
   button:hover { background: #b4befe; }
   button.danger { background: #f38ba8; }
   button.success { background: #a6e3a1; }
-  button.accent { background: #f9e2af; color: #11111b; }
-  canvas { width: 100%; height: 120px; background: #11111b; border-radius: 5px; cursor: pointer; display: block; margin: 10px 0; }
+  button.smart { background: #cba6f7; color: #11111b; }
+  button.smart:hover { background: #f5c2e7; }
+  canvas { width: 100%; height: 140px; background: #11111b; border-radius: 5px; cursor: pointer; display: block; margin: 10px 0; }
   .char-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 15px; }
-  .char-box { background: #181825; border: 1px solid #45475a; padding: 8px; border-radius: 5px; text-align: center; min-width: 45px; cursor: pointer; position: relative; }
+  .char-box { background: #181825; border: 1px solid #45475a; padding: 7px 6px; border-radius: 5px; text-align: center; min-width: 46px; cursor: pointer; position: relative; }
   .char-box.active { border-color: #89b4fa; background: #26293d; }
+  .char-box.locked { border-bottom: 3px solid #a6e3a1; }
+  .char-box.symbol { background: #11111b; border-style: dashed; color: #9399b2; }
   .char-box.push-point { border-color: #f38ba8; background: #3d222c; box-shadow: 0 0 8px rgba(243, 139, 168, 0.4); }
-  .char-box .char { font-size: 20px; font-weight: bold; display: block; }
+  .char-box .char { font-size: 19px; font-weight: bold; display: block; }
   .char-box .time { font-size: 11px; color: #a6adc8; }
+  .char-box .type-tag { font-size: 9px; color: #7f849c; display: block; }
   .push-badge { font-size: 10px; background: #f38ba8; color: #11111b; font-weight: bold; padding: 1px 4px; border-radius: 3px; display: block; margin-top: 2px; }
   .question-list { list-style: none; padding: 0; }
   .question-list li { background: #181825; padding: 12px; margin-bottom: 8px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; }
-  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
   .push-preview-box { background: #181825; border-left: 4px solid #f38ba8; padding: 12px 16px; border-radius: 4px; margin-top: 15px; font-size: 18px; }
+  .info-banner { background: #181825; border: 1px solid #45475a; padding: 10px 14px; border-radius: 6px; font-size: 13px; color: #bac2de; margin-bottom: 12px; line-height: 1.5; }
 </style>
 </head>
 <body>
 <div class="container">
   <div class="top-bar">
-    <h1>🎙️ 早押しクイズ 音声同期エディタ</h1>
+    <h1>🎙️ 早押しクイズ 音声同期エディタ（自動解析・追従再計算）</h1>
     <a href="./" class="nav-btn">🎤 ステージ出題画面へ戻る</a>
   </div>
 
@@ -45,24 +50,29 @@
     <input type="file" id="audioInput" accept="audio/*">
 
     <label>2. 問題文（一文字ずつ同期されます）</label>
-    <textarea id="questionText" rows="2" placeholder="例：日本で一番高い山は富士山ですが、二番目に高い山は何でしょう？"></textarea>
+    <textarea id="questionText" rows="2" placeholder="例：日本で一番高い山は富士山ですが、「二番目」に高い山は何でしょう？"></textarea>
 
     <label>3. 答え・解説（出題画面のオペレーター確認用）</label>
     <input type="text" id="answerText" placeholder="例：北岳">
 
-    <button onclick="initSync()">文字と音声をセットして同期開始</button>
+    <button class="smart" onclick="initSync()">✨ 音声を解析して自動同期スタート</button>
   </div>
 
   <div class="card" id="syncArea" style="display:none;">
-    <h3>4. タイミング同期（再生中に Enterキー で次の文字を打刻）</h3>
+    <h3>4. タイミング同期・微調整</h3>
+    <div class="info-banner" id="analysisSummary"></div>
     <div class="controls">
       <button onclick="togglePlay()" id="playBtn">▶ 再生 / 一時停止</button>
       <button onclick="resetAudio()">⏮ 最初から</button>
-      <button onclick="autoDistribute()">⚡ 均等に仮配置</button>
-      <span id="timeDisplay" style="font-family: monospace; font-size: 16px;">0.00s / 0.00s</span>
+      <button class="smart" onclick="runSmartAutoSync(0, null)">✨ 全体を自動再解析</button>
+      <span id="timeDisplay" style="font-family: monospace; font-size: 16px; margin-left: auto;">0.00s / 0.00s</span>
     </div>
     <canvas id="waveformCanvas"></canvas>
-    <p style="font-size: 13px; color: #a6adc8;">※波形クリックでシーク。文字マスを<strong>左クリックで秒数修正</strong>、<strong>右クリック（または下の入力欄）で「僕の押しポイント」に設定</strong>できます。</p>
+    <p style="font-size: 13px; color: #a6adc8; margin: 6px 0;">
+      <strong>【操作方法】</strong><br>
+      ・<strong>左クリック</strong>：正確な秒数を直接入力 → <strong>それ以降の文字は残りの音声に合わせて自動再配置されます！</strong><br>
+      ・<strong>右クリック</strong>：「過去の僕の押しポイント」に設定 ／ <strong>再生中に Enterキー</strong>：現在選択中の文字からリアルタイム打刻（打刻後も後続を自動追従）
+    </p>
     <div class="char-grid" id="charGrid"></div>
 
     <div class="push-preview-box">
@@ -98,10 +108,20 @@ let audioBase64 = "";
 let audioElement = new Audio();
 let chars = [];
 let timestamps = [];
+let lockedFlags = []; // 手動で確定した位置の目印
 let currentTapIndex = 0;
-let pushCharCount = 1; // 1文字目からカウント（何文字目まで聞いて押したか）
+let pushCharCount = 1;
 let questions = [];
 let animId = null;
+
+// 音声解析結果キャッシュ（10msごとの音量エネルギーと無音判定）
+let audioAnalysis = {
+  speechStart: 0,
+  speechEnd: 0,
+  silencePauses: [], // 無音区間の中心時刻リスト
+  rmsFrames: [],
+  frameStepSec: 0.01
+};
 
 document.getElementById('audioInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
@@ -114,8 +134,209 @@ document.getElementById('audioInput').addEventListener('change', async (e) => {
   const arrayBuffer = await file.arrayBuffer();
   audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
   audioElement.src = URL.createObjectURL(file);
+  analyzeAudioBuffer(audioBuffer);
   drawWaveform();
 });
+
+// 音声波形を解析して「発話開始」「発話終了」「途中の無音ポーズ」を検出
+function analyzeAudioBuffer(buffer) {
+  const data = buffer.getChannelData(0);
+  const sampleRate = buffer.sampleRate;
+  const frameStepSec = 0.01; // 10ms単位
+  const stepSamples = Math.floor(sampleRate * frameStepSec);
+  const rmsFrames = [];
+  let maxRms = 0;
+
+  for (let i = 0; i < data.length; i += stepSamples) {
+    let sum = 0;
+    const end = Math.min(i + stepSamples, data.length);
+    for (let j = i; j < end; j++) {
+      sum += data[j] * data[j];
+    }
+    const rms = Math.sqrt(sum / (end - i));
+    rmsFrames.push(rms);
+    if (rms > maxRms) maxRms = rms;
+  }
+
+  // 最大音量の6%（かつ最低閾値）を無音境界とする
+  const threshold = Math.max(maxRms * 0.06, 0.008);
+
+  // 1音目（最初にしゃべり始めた瞬間）を検出
+  let startIdx = 0;
+  for (let i = 0; i < rmsFrames.length; i++) {
+    if (rmsFrames[i] > threshold) {
+      startIdx = Math.max(0, i - 2); // 発声の20ms手前を起点にする
+      break;
+    }
+  }
+
+  // 最後の発話終了位置を検出
+  let endIdx = rmsFrames.length - 1;
+  for (let i = rmsFrames.length - 1; i >= 0; i--) {
+    if (rmsFrames[i] > threshold) {
+      endIdx = Math.min(rmsFrames.length - 1, i + 3);
+      break;
+    }
+  }
+
+  // 途中の無音区間（80ms以上の無音）をリストアップ
+  const silencePauses = [];
+  let silenceStart = null;
+  for (let i = startIdx; i <= endIdx; i++) {
+    if (rmsFrames[i] <= threshold) {
+      if (silenceStart === null) silenceStart = i;
+    } else {
+      if (silenceStart !== null) {
+        const len = i - silenceStart;
+        if (len >= 8) { // 80ms以上の無音
+          silencePauses.push({
+            start: silenceStart * frameStepSec,
+            end: i * frameStepSec,
+            mid: ((silenceStart + i) / 2) * frameStepSec,
+            duration: len * frameStepSec
+          });
+        }
+        silenceStart = null;
+      }
+    }
+  }
+
+  audioAnalysis = {
+    speechStart: Number((startIdx * frameStepSec).toFixed(2)),
+    speechEnd: Number((endIdx * frameStepSec).toFixed(2)),
+    silencePauses,
+    rmsFrames,
+    frameStepSec
+  };
+}
+
+// 文字の種類と「音（モーラ）の重み」を判定
+function getCharInfo(ch) {
+  // 記号・括弧・句読点・空白（発音しない→無音に配置）
+  if (/^[「」『』（）\(\)\[\]【】、。，．,\.\!\?！？・…―ー\s ]$/.test(ch) && ch !== 'ー') {
+    return { type: '記号', isSymbol: true, weight: 0 };
+  }
+  // 長音記号「ー」
+  if (ch === 'ー') {
+    return { type: '長音', isSymbol: false, weight: 0.9 };
+  }
+  // 促音・拗音（っゃゅょッャュョ）
+  if (/^[っゃゅょぁぃぅぇぉゎッャュョァィゥェォヮ]$/.test(ch)) {
+    return { type: '小文字', isSymbol: false, weight: 0.55 };
+  }
+  // ひらがな・カタカナ（1音 = 1.0）
+  if (/^[\u3040-\u309F\u30A0-\u30FF]$/.test(ch)) {
+    return { type: 'かな', isSymbol: false, weight: 1.0 };
+  }
+  // 英数字
+  if (/^[0-9a-zA-Z０-９ａ-ｚＡ-Ｚ]$/.test(ch)) {
+    return { type: '英数', isSymbol: false, weight: 1.2 };
+  }
+  // 漢字（平均2モーラ相当として重み付け）
+  return { type: '漢字', isSymbol: false, weight: 2.0 };
+}
+
+/**
+ * startIndex から末尾までの文字を自動配分する
+ * @param {number} startIndex 再計算を開始する文字インデックス
+ * @param {number|null} fixedStartTime startIndex に指定された正確な秒数（nullなら発話開始位置を使用）
+ */
+function runSmartAutoSync(startIndex, fixedStartTime) {
+  if (!audioBuffer || chars.length === 0) return;
+
+  const endTime = Math.max(audioAnalysis.speechEnd, (fixedStartTime || audioAnalysis.speechStart) + 0.2);
+  let baseTime = fixedStartTime !== null ? fixedStartTime : audioAnalysis.speechStart;
+
+  if (startIndex === 0) {
+    lockedFlags = new Array(chars.length).fill(false);
+  }
+
+  // startIndex 以降の総重みを計算（記号は重み0）
+  let totalWeight = 0;
+  for (let i = startIndex; i < chars.length; i++) {
+    totalWeight += getCharInfo(chars[i]).weight;
+  }
+
+  const remainingDuration = Math.max(0.1, endTime - baseTime);
+  const secPerUnit = totalWeight > 0 ? remainingDuration / totalWeight : 0.15;
+
+  let cursor = baseTime;
+
+  for (let i = startIndex; i < chars.length; i++) {
+    const info = getCharInfo(chars[i]);
+
+    if (i === startIndex && fixedStartTime !== null) {
+      // 指定された正確な秒数をそのままセット
+      timestamps[i] = Number(fixedStartTime.toFixed(2));
+      cursor = timestamps[i] + info.weight * secPerUnit;
+      continue;
+    }
+
+    if (info.isSymbol) {
+      // 記号（「」、。など）は現在のカーソル付近にある「無音区間（ポーズ）」を探す
+      const nearestPause = findNearestSilence(cursor, 0.45);
+      if (nearestPause !== null) {
+        timestamps[i] = Number(nearestPause.toFixed(2));
+        // 無音区間の終端までカーソルを進める（次の文字がしゃべり出しに合うように）
+        cursor = Math.max(cursor, nearestPause);
+      } else {
+        // 近くに無音がなければ、直前の文字の直後（+0.03s）の隙間に置く
+        timestamps[i] = Number(Math.min(audioBuffer.duration, cursor).toFixed(2));
+      }
+    } else {
+      // 発音する文字：もし現在位置が無音区間の真っ只中なら、無音が明けて声が出始める瞬間へスナップ
+      const voiceOnset = snapToVoiceOnset(cursor, 0.25);
+      timestamps[i] = Number(Math.min(audioBuffer.duration, voiceOnset).toFixed(2));
+      cursor = timestamps[i] + info.weight * secPerUnit;
+    }
+  }
+
+  // 単調増加（前の文字より時間が逆転しない）を保証
+  for (let i = Math.max(1, startIndex); i < timestamps.length; i++) {
+    if (timestamps[i] < timestamps[i - 1]) {
+      timestamps[i] = timestamps[i - 1];
+    }
+  }
+
+  updateSummaryBanner();
+  renderCharGrid();
+  drawWaveform();
+}
+
+// 指定時刻の前後 maxDist 秒以内にある無音ポーズの中央時刻を返す
+function findNearestSilence(targetSec, maxDist) {
+  let best = null;
+  let minDiff = maxDist;
+  for (const p of audioAnalysis.silencePauses) {
+    const diff = Math.abs(p.mid - targetSec);
+    if (diff < minDiff) {
+      minDiff = diff;
+      best = p.mid;
+    }
+  }
+  return best;
+}
+
+// 指定時刻が無音区間の中にあれば、次の発話開始（声が立ち上がる地点）へ補正
+function snapToVoiceOnset(targetSec, maxLookAhead) {
+  for (const p of audioAnalysis.silencePauses) {
+    if (targetSec >= p.start && targetSec < p.end) {
+      if (p.end - targetSec <= maxLookAhead) {
+        return p.end;
+      }
+    }
+  }
+  return targetSec;
+}
+
+function updateSummaryBanner() {
+  const banner = document.getElementById('analysisSummary');
+  banner.innerHTML = `
+    🔊 <strong>音声解析結果：</strong> 発話開始 <strong>${audioAnalysis.speechStart}s</strong>（冒頭無音を自動スキップ） ／ 
+    発話終了 <strong>${audioAnalysis.speechEnd}s</strong> ／ 
+    検出された無音ポーズ <strong>${audioAnalysis.silencePauses.length}箇所</strong>（記号を優先配置）
+  `;
+}
 
 function initSync() {
   const text = document.getElementById('questionText').value.trim();
@@ -124,24 +345,16 @@ function initSync() {
     return;
   }
   chars = Array.from(text);
-  const duration = audioBuffer.duration;
-  timestamps = chars.map((_, i) => Number(((duration / chars.length) * i).toFixed(2)));
+  timestamps = new Array(chars.length).fill(0);
+  lockedFlags = new Array(chars.length).fill(false);
   currentTapIndex = 0;
   pushCharCount = Math.min(5, chars.length);
   document.getElementById('pushIndexInput').max = chars.length;
   document.getElementById('pushIndexInput').value = pushCharCount;
   document.getElementById('syncArea').style.display = 'block';
-  renderCharGrid();
-  updatePushPreview();
-  drawWaveform();
-}
 
-function autoDistribute() {
-  if (!audioBuffer || chars.length === 0) return;
-  const duration = audioBuffer.duration;
-  timestamps = chars.map((_, i) => Number(((duration / chars.length) * i).toFixed(2)));
-  renderCharGrid();
-  drawWaveform();
+  runSmartAutoSync(0, null);
+  updatePushPreview();
 }
 
 function updatePushIndexFromInput() {
@@ -162,23 +375,40 @@ function renderCharGrid() {
   const grid = document.getElementById('charGrid');
   grid.innerHTML = '';
   chars.forEach((c, idx) => {
+    const info = getCharInfo(c);
     const isPush = (idx + 1) === pushCharCount;
     const div = document.createElement('div');
-    div.className = 'char-box' + (idx === currentTapIndex ? ' active' : '') + (isPush ? ' push-point' : '');
+    div.className = 'char-box'
+      + (idx === currentTapIndex ? ' active' : '')
+      + (lockedFlags[idx] ? ' locked' : '')
+      + (info.isSymbol ? ' symbol' : '')
+      + (isPush ? ' push-point' : '');
+
     div.innerHTML = `
+      <span class="type-tag">${info.type}</span>
       <span class="char">${c}</span>
       <span class="time">${timestamps[idx]}s</span>
       ${isPush ? '<span class="push-badge">押し!</span>' : ''}
     `;
+
+    // 左クリック：正確な秒数を入力 → 以降の文字を残りの音声に従って自動再計算！
     div.onclick = () => {
       currentTapIndex = idx;
-      const newTime = prompt(`「${c}」の開始時間（秒）を入力:`, timestamps[idx]);
+      const newTime = prompt(
+        `【${idx + 1}文字目「${c}」】の正確な開始時間（秒）を入力してください。\n※入力すると、これ以降の文字も残りの音声に合わせて自動再配置されます。`,
+        timestamps[idx]
+      );
       if (newTime !== null && !isNaN(parseFloat(newTime))) {
-        timestamps[idx] = Number(parseFloat(newTime).toFixed(2));
+        const parsed = Math.max(0, Math.min(audioBuffer.duration, parseFloat(newTime)));
+        lockedFlags[idx] = true;
+        runSmartAutoSync(idx, parsed);
+      } else {
+        renderCharGrid();
       }
-      renderCharGrid();
       drawWaveform();
     };
+
+    // 右クリック：押しポイント設定
     div.oncontextmenu = (e) => {
       e.preventDefault();
       pushCharCount = idx + 1;
@@ -190,12 +420,15 @@ function renderCharGrid() {
   });
 }
 
+// 再生中にEnterキーで現在の文字を打刻し、それ以降を自動追従再計算
 window.addEventListener('keydown', (e) => {
   if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT') return;
   if (e.key === 'Enter' && !audioElement.paused) {
     e.preventDefault();
     if (currentTapIndex < chars.length) {
-      timestamps[currentTapIndex] = Number(audioElement.currentTime.toFixed(2));
+      const tappedTime = Number(audioElement.currentTime.toFixed(2));
+      lockedFlags[currentTapIndex] = true;
+      runSmartAutoSync(currentTapIndex, tappedTime);
       currentTapIndex++;
       renderCharGrid();
       drawWaveform();
@@ -250,6 +483,15 @@ function drawWaveform() {
   ctx.fillStyle = '#11111b';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
+  // 無音ポーズ区間を背景ハイライト
+  ctx.fillStyle = 'rgba(203, 166, 247, 0.12)';
+  for (const p of audioAnalysis.silencePauses) {
+    const x1 = (p.start / audioBuffer.duration) * canvas.width;
+    const x2 = (p.end / audioBuffer.duration) * canvas.width;
+    ctx.fillRect(x1, 0, Math.max(2, x2 - x1), canvas.height);
+  }
+
+  // 波形描画
   ctx.strokeStyle = '#89b4fa';
   ctx.beginPath();
   for (let i = 0; i < canvas.width; i++) {
@@ -264,15 +506,26 @@ function drawWaveform() {
   }
   ctx.stroke();
 
+  // 文字区切り線
   timestamps.forEach((t, idx) => {
     const x = (t / audioBuffer.duration) * canvas.width;
-    ctx.strokeStyle = idx === currentTapIndex ? '#f9e2af' : 'rgba(166, 227, 161, 0.5)';
+    const info = getCharInfo(chars[idx]);
+    if (idx === currentTapIndex) {
+      ctx.strokeStyle = '#f9e2af';
+    } else if (lockedFlags[idx]) {
+      ctx.strokeStyle = '#a6e3a1';
+    } else if (info.isSymbol) {
+      ctx.strokeStyle = 'rgba(203, 166, 247, 0.6)';
+    } else {
+      ctx.strokeStyle = 'rgba(137, 180, 250, 0.45)';
+    }
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, canvas.height);
     ctx.stroke();
   });
 
+  // 再生ヘッド
   const playX = (audioElement.currentTime / audioBuffer.duration) * canvas.width;
   ctx.strokeStyle = '#f38ba8';
   ctx.lineWidth = 2;
