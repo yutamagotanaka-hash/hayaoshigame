@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>早押しクイズ ステージ出題システム</title>
+<style>
+  body {
+    font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
+    background: #0b0c10;
+    color: #ffffff;
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  header {
+    background: #1f2833;
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #45a29e;
+  }
+  .status-badge {
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-weight: bold;
+    font-size: 16px;
+    background: #45a29e;
+    color: #0b0c10;
+  }
+  .status-badge.stopped { background: #f1c40f; color: #000; }
+  .status-badge.catching-up { background: #e67e22; color: #fff; }
+  .status-badge.finished { background: #2ecc71; color: #000; }
+
+  main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 40px;
+    position: relative;
+  }
+  .question-box {
+    width: 90%;
+    max-width: 1200px;
+    min-height: 320px;
+    background: #141920;
+    border: 4px solid #45a29e;
+    border-radius: 16px;
+    padding: 40px;
+    font-size: 48px;
+    font-weight: bold;
+    line-height: 1.6;
+    letter-spacing: 2px;
+    box-shadow: 0 0 30px rgba(69, 162, 158, 0.2);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    word-break: break-all;
+  }
+  .question-box.stopped {
+    border-color: #f1c40f;
+    box-shadow: 0 0 40px rgba(241, 196, 15, 0.5);
+  }
+  .answer-panel {
+    margin-top: 25px;
+    font-size: 32px;
+    color: #66fcf1;
+    font-weight: bold;
+    min-height: 45px;
+  }
+  footer {
+    background: #1f2833;
+    padding: 12px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+    color: #c5c6c7;
+  }
+  button {
+    background: #45a29e;
+    color: #0b0c10;
+    border: none;
+    padding: 8px 14px;
+    border-radius: 5px;
+    font-weight: bold;
+    cursor: pointer;
+    margin-left: 6px;
+  }
+  button:hover { background: #66fcf1; }
+  .setup-overlay {
+    position: fixed; inset: 0; background: rgba(11, 12, 16, 0.95);
+    display: flex; flex-direction: column; justify-content: center; align-items: center; z-index: 100;
+  }
+</style>
+</head>
+<body>
+
+<div class="setup-overlay" id="setupOverlay">
+  <h1 style="color:#66fcf1; font-size: 36px;">🎤 ステージ早押しクイズ 出題システム</h1>
+  <p>同期エディタで作成した <code>quiz_stage_data.json</code> を読み込んでください。</p>
+  <input type="file" id="jsonInput" accept=".json" style="font-size: 18px; padding: 10px;">
+</div>
+
+<header>
+  <div>
+    <span id="qNumber" style="font-size: 22px; font-weight: bold; color: #66fcf1;">第 1 問</span>
+    <span id="totalQ" style="color: #c5c6c7; margin-left: 8px;">/ 0 問</span>
+  </div>
+  <div id="statusBadge" class="status-badge">待機中（Enterで出題開始）</div>
+</header>
+
+<main>
+  <div class="question-box" id="questionBox"></div>
+  <div class="answer-panel" id="answerPanel"></div>
+</main>
+
+<footer>
+  <div>
+    <strong>操作:</strong> [Enter] スタート / ストップ / 再開 ｜ [A] 答え表示 ｜ [R] 全文公開 ｜ [→] 次の問題 ｜ [←] 前の問題
+  </div>
+  <div>
+    <button onclick="prevQuestion()">◀ 前へ</button>
+    <button onclick="revealAll()">全文公開 (R)</button>
+    <button onclick="toggleAnswer()">答え表示 (A)</button>
+    <button onclick="nextQuestion()">次へ ▶</button>
+  </div>
+</footer>
+
+<script>
+let questions = [];
+let currentIndex = 0;
+
+// 状態管理: 'IDLE' | 'PLAYING' | 'STOPPED' | 'CATCHING_UP' | 'FINISHED'
+let state = 'IDLE';
+let revealedCount = 0; // 現在公開済みの文字数
+let audio = new Audio();
+let rafId = null;
+
+// 簡易ピンポン音（Web Audio API）
+const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+function playBuzzerSound() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(880, audioCtx.currentTime); // ラの音
+  osc.frequency.setValueAtTime(698.46, audioCtx.currentTime + 0.12); // ファの音
+  gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.5);
+}
+
+document.getElementById('jsonInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    questions = JSON.parse(reader.result);
+    if (questions.length > 0) {
+      document.getElementById('setupOverlay').style.display = 'none';
+      loadQuestion(0);
+    }
+  };
+  reader.readAsText(file);
+});
+
+function loadQuestion(idx) {
+  if (idx < 0 || idx >= questions.length) return;
+  cancelAnimationFrame(rafId);
+  audio.pause();
+  currentIndex = idx;
+  revealedCount = 0;
+  state = 'IDLE';
+
+  const q = questions[currentIndex];
+  audio.src = q.audioBase64;
+  audio.currentTime = 0;
+
+  document.getElementById('qNumber').textContent = `第 ${currentIndex + 1} 問`;
+  document.getElementById('totalQ').textContent = `/ ${questions.length} 問`;
+  document.getElementById('questionBox').textContent = "";
+  document.getElementById('questionBox').classList.remove('stopped');
+  document.getElementById('answerPanel').textContent = "";
+  updateStatus('待機中（Enterで出題開始）', '');
+}
+
+function updateStatus(text, className) {
+  const badge = document.getElementById('statusBadge');
+  badge.textContent = text;
+  badge.className = 'status-badge ' + className;
+}
+
+// Enterキーでのメイン進行制御
+window.addEventListener('keydown', (e) => {
+  if (questions.length === 0) return;
+
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    handleEnter();
+  } else if (e.key === 'a' || e.key === 'A') {
+    toggleAnswer();
+  } else if (e.key === 'r' || e.key === 'R') {
+    revealAll();
+  } else if (e.key === 'ArrowRight') {
+    nextQuestion();
+  } else if (e.key === 'ArrowLeft') {
+    prevQuestion();
+  }
+});
+
+function handleEnter() {
+  const q = questions[currentIndex];
+
+  if (state === 'IDLE') {
+    // 初回スタート
+    state = 'PLAYING';
+    audio.currentTime = 0;
+    audio.play();
+    updateStatus('出題中...', '');
+    tick();
+  } else if (state === 'PLAYING' || state === 'CATCHING_UP') {
+    // 早押しストップ！
+    audio.pause();
+    cancelAnimationFrame(rafId);
+    state = 'STOPPED';
+    playBuzzerSound();
+    document.getElementById('questionBox').classList.add('stopped');
+    updateStatus('解答権発生！（誤答ならEnterで続きから再開）', 'stopped');
+  } else if (state === 'STOPPED') {
+    // 誤答後のリスタート：最初から再生し、既出文字の地点まで追いつく
+    document.getElementById('questionBox').classList.remove('stopped');
+    audio.currentTime = 0;
+    audio.play();
+    if (revealedCount === 0) {
+      state = 'PLAYING';
+      updateStatus('出題中...', '');
+    } else {
+      state = 'CATCHING_UP';
+      updateStatus('既出部分を再生中...（到達後に続きを公開）', 'catching-up');
+    }
+    tick();
+  }
+}
+
+function tick() {
+  const q = questions[currentIndex];
+  const currentTime = audio.currentTime;
+
+  if (state === 'CATCHING_UP') {
+    // すでに公開済みの文字数（revealedCount）の次の文字のタイムスタンプに達したか判定
+    const resumeTargetTime = q.timestamps[revealedCount] !== undefined
+      ? q.timestamps[revealedCount]
+      : q.timestamps[q.timestamps.length - 1];
+
+    if (currentTime >= resumeTargetTime) {
+      state = 'PLAYING';
+      updateStatus('出題中...', '');
+    }
+  }
+
+  if (state === 'PLAYING') {
+    // 現在時刻を超えているタイムスタンプの文字まで公開する
+    while (revealedCount < q.chars.length && currentTime >= q.timestamps[revealedCount]) {
+      revealedCount++;
+    }
+    document.getElementById('questionBox').textContent = q.chars.slice(0, revealedCount).join('');
+  }
+
+  if (audio.ended || (revealedCount >= q.chars.length && audio.ended)) {
+    state = 'FINISHED';
+    updateStatus('読み上げ終了（Aで答え / →で次の問題）', 'finished');
+    return;
+  }
+
+  if (state === 'PLAYING' || state === 'CATCHING_UP') {
+    rafId = requestAnimationFrame(tick);
+  }
+}
+
+function revealAll() {
+  const q = questions[currentIndex];
+  revealedCount = q.chars.length;
+  document.getElementById('questionBox').textContent = q.text;
+}
+
+function toggleAnswer() {
+  const q = questions[currentIndex];
+  const panel = document.getElementById('answerPanel');
+  panel.textContent = panel.textContent ? "" : `【正解】 ${q.answer}`;
+}
+
+function nextQuestion() {
+  if (currentIndex + 1 < questions.length) loadQuestion(currentIndex + 1);
+}
+
+function prevQuestion() {
+  if (currentIndex - 1 >= 0) loadQuestion(currentIndex - 1);
+}
+</script>
+</body>
+</html>
