@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>早押しクイズ ステージ出題システム</title>
+<title>過去の僕に勝てますか？ - 早押しクイズ出題システム</title>
 <style>
   body {
     font-family: 'Hiragino Kaku Gothic ProN', 'Meiryo', sans-serif;
@@ -22,6 +22,20 @@
     justify-content: space-between;
     align-items: center;
     border-bottom: 2px solid #45a29e;
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .theme-title {
+    background: linear-gradient(90deg, #ff4b2b, #ff416c);
+    color: #fff;
+    padding: 4px 14px;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 16px;
+    letter-spacing: 1px;
   }
   .header-right {
     display: flex;
@@ -46,18 +60,18 @@
     flex-direction: column;
     justify-content: center;
     align-items: center;
-    padding: 40px;
+    padding: 30px 40px;
     position: relative;
   }
   .question-box {
     width: 90%;
     max-width: 1200px;
-    min-height: 320px;
+    min-height: 260px;
     background: #141920;
     border: 4px solid #45a29e;
     border-radius: 16px;
-    padding: 40px;
-    font-size: 48px;
+    padding: 36px 40px;
+    font-size: 46px;
     font-weight: bold;
     line-height: 1.6;
     letter-spacing: 2px;
@@ -69,12 +83,64 @@
     border-color: #f1c40f;
     box-shadow: 0 0 40px rgba(241, 196, 15, 0.5);
   }
+  .push-highlight {
+    color: #ff6b81;
+    text-decoration: underline;
+    text-decoration-color: #ff4757;
+    text-underline-offset: 8px;
+  }
+  .push-slash {
+    color: #f1c40f;
+    font-weight: 900;
+    margin: 0 4px;
+  }
+  .reveal-area {
+    width: 90%;
+    max-width: 1200px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+    min-height: 140px;
+  }
   .answer-panel {
-    margin-top: 25px;
-    font-size: 32px;
+    font-size: 36px;
     color: #66fcf1;
     font-weight: bold;
-    min-height: 45px;
+    background: #1f2833;
+    padding: 12px 32px;
+    border-radius: 12px;
+    border: 2px solid #45a29e;
+    display: none;
+  }
+  .push-point-panel {
+    font-size: 32px;
+    color: #ffffff;
+    font-weight: bold;
+    background: linear-gradient(135deg, #2b131d, #4a1525);
+    padding: 16px 36px;
+    border-radius: 12px;
+    border: 3px solid #ff4757;
+    box-shadow: 0 0 25px rgba(255, 71, 87, 0.45);
+    display: none;
+    text-align: center;
+    animation: popIn 0.25s ease-out;
+  }
+  .push-point-label {
+    font-size: 18px;
+    color: #ff9ff3;
+    display: block;
+    margin-bottom: 6px;
+    letter-spacing: 1px;
+  }
+  .push-point-quote {
+    color: #feca57;
+    font-size: 38px;
+  }
+  @keyframes popIn {
+    0% { transform: scale(0.92); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
   }
   footer {
     background: #1f2833;
@@ -99,6 +165,13 @@
     display: inline-block;
   }
   button:hover, .nav-link:hover { background: #66fcf1; }
+  button.push-btn {
+    background: #ff4757;
+    color: #fff;
+  }
+  button.push-btn:hover {
+    background: #ff6b81;
+  }
   .nav-link.secondary {
     background: #313244;
     color: #cdd6f4;
@@ -117,7 +190,8 @@
 <body>
 
 <div class="setup-overlay" id="setupOverlay">
-  <h1 style="color:#66fcf1; font-size: 36px; margin: 0;">🎤 ステージ早押しクイズ 出題システム</h1>
+  <div class="theme-title" style="font-size: 20px; padding: 6px 20px;">STAGE QUIZ CHALLENGE</div>
+  <h1 style="color:#66fcf1; font-size: 38px; margin: 0;">⚡ 過去の僕に勝てますか？</h1>
   <p style="color:#c5c6c7;">同期エディタで作成した <code>quiz_stage_data.json</code> を読み込んでください。</p>
   <input type="file" id="jsonInput" accept=".json" style="font-size: 18px; padding: 10px; background: #1f2833; border-radius: 8px;">
   <div style="margin-top: 12px;">
@@ -126,9 +200,12 @@
 </div>
 
 <header>
-  <div>
-    <span id="qNumber" style="font-size: 22px; font-weight: bold; color: #66fcf1;">第 1 問</span>
-    <span id="totalQ" style="color: #c5c6c7; margin-left: 8px;">/ 0 問</span>
+  <div class="header-left">
+    <span class="theme-title">過去の僕に勝てますか？</span>
+    <div>
+      <span id="qNumber" style="font-size: 22px; font-weight: bold; color: #66fcf1;">第 1 問</span>
+      <span id="totalQ" style="color: #c5c6c7; margin-left: 8px;">/ 0 問</span>
+    </div>
   </div>
   <div class="header-right">
     <div id="statusBadge" class="status-badge">待機中（Enterで出題開始）</div>
@@ -138,17 +215,21 @@
 
 <main>
   <div class="question-box" id="questionBox"></div>
-  <div class="answer-panel" id="answerPanel"></div>
+  <div class="reveal-area">
+    <div class="answer-panel" id="answerPanel"></div>
+    <div class="push-point-panel" id="pushPointPanel"></div>
+  </div>
 </main>
 
 <footer>
   <div>
-    <strong>操作:</strong> [Enter] スタート / ストップ / 再開 ｜ [A] 答え表示 ｜ [R] 全文公開 ｜ [→] 次の問題 ｜ [←] 前の問題
+    <strong>操作:</strong> [Enter] 進行/停止 ｜ [R] 全文公開 ｜ [A] 答え ｜ [P] 僕の押しポイント ｜ [→] 次へ
   </div>
   <div>
     <button onclick="prevQuestion()">◀ 前へ</button>
     <button onclick="revealAll()">全文公開 (R)</button>
     <button onclick="toggleAnswer()">答え表示 (A)</button>
+    <button class="push-btn" onclick="togglePushPoint()">⚡ 僕の押しポイント (P)</button>
     <button onclick="nextQuestion()">次へ ▶</button>
   </div>
 </footer>
@@ -159,6 +240,7 @@ let currentIndex = 0;
 
 let state = 'IDLE';
 let revealedCount = 0;
+let isPushRevealed = false;
 let audio = new Audio();
 let rafId = null;
 
@@ -176,6 +258,22 @@ function playBuzzerSound() {
   gain.connect(audioCtx.destination);
   osc.start();
   osc.stop(audioCtx.currentTime + 0.5);
+}
+
+function playPushRevealSound() {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const osc = audioCtx.createOscillator();
+  const gain = audioCtx.createGain();
+  osc.type = 'triangle';
+  osc.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+  osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.08);
+  osc.frequency.setValueAtTime(1046.50, audioCtx.currentTime + 0.16);
+  gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.45);
+  osc.connect(gain);
+  gain.connect(audioCtx.destination);
+  osc.start();
+  osc.stop(audioCtx.currentTime + 0.45);
 }
 
 document.getElementById('jsonInput').addEventListener('change', (e) => {
@@ -198,6 +296,7 @@ function loadQuestion(idx) {
   audio.pause();
   currentIndex = idx;
   revealedCount = 0;
+  isPushRevealed = false;
   state = 'IDLE';
 
   const q = questions[currentIndex];
@@ -206,9 +305,17 @@ function loadQuestion(idx) {
 
   document.getElementById('qNumber').textContent = `第 ${currentIndex + 1} 問`;
   document.getElementById('totalQ').textContent = `/ ${questions.length} 問`;
-  document.getElementById('questionBox').textContent = "";
+  document.getElementById('questionBox').innerHTML = "";
   document.getElementById('questionBox').classList.remove('stopped');
-  document.getElementById('answerPanel').textContent = "";
+
+  const ansPanel = document.getElementById('answerPanel');
+  ansPanel.style.display = 'none';
+  ansPanel.textContent = "";
+
+  const pushPanel = document.getElementById('pushPointPanel');
+  pushPanel.style.display = 'none';
+  pushPanel.innerHTML = "";
+
   updateStatus('待機中（Enterで出題開始）', '');
 }
 
@@ -216,6 +323,27 @@ function updateStatus(text, className) {
   const badge = document.getElementById('statusBadge');
   badge.textContent = text;
   badge.className = 'status-badge ' + className;
+}
+
+function renderQuestionText() {
+  const q = questions[currentIndex];
+  const box = document.getElementById('questionBox');
+  const visibleChars = q.chars.slice(0, revealedCount);
+
+  if (!isPushRevealed) {
+    box.textContent = visibleChars.join('');
+    return;
+  }
+
+  // 押しポイント公開時はスラッシュとハイライトで視覚化
+  const pushCount = q.pushCharCount || 1;
+  const beforePush = q.chars.slice(0, pushCount).join('');
+  const afterPush = q.chars.slice(pushCount, revealedCount).join('');
+  box.innerHTML = `<span class="push-highlight">${escapeHtml(beforePush)}</span><span class="push-slash">／</span>${escapeHtml(afterPush)}`;
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 window.addEventListener('keydown', (e) => {
@@ -226,6 +354,8 @@ window.addEventListener('keydown', (e) => {
     handleEnter();
   } else if (e.key === 'a' || e.key === 'A') {
     toggleAnswer();
+  } else if (e.key === 'p' || e.key === 'P') {
+    togglePushPoint();
   } else if (e.key === 'r' || e.key === 'R') {
     revealAll();
   } else if (e.key === 'ArrowRight') {
@@ -236,8 +366,6 @@ window.addEventListener('keydown', (e) => {
 });
 
 function handleEnter() {
-  const q = questions[currentIndex];
-
   if (state === 'IDLE') {
     state = 'PLAYING';
     audio.currentTime = 0;
@@ -285,12 +413,12 @@ function tick() {
     while (revealedCount < q.chars.length && currentTime >= q.timestamps[revealedCount]) {
       revealedCount++;
     }
-    document.getElementById('questionBox').textContent = q.chars.slice(0, revealedCount).join('');
+    renderQuestionText();
   }
 
   if (audio.ended || (revealedCount >= q.chars.length && audio.ended)) {
     state = 'FINISHED';
-    updateStatus('読み上げ終了（Aで答え / →で次の問題）', 'finished');
+    updateStatus('読み上げ終了（Aで答え / Pで僕の押しポイント）', 'finished');
     return;
   }
 
@@ -302,13 +430,43 @@ function tick() {
 function revealAll() {
   const q = questions[currentIndex];
   revealedCount = q.chars.length;
-  document.getElementById('questionBox').textContent = q.text;
+  renderQuestionText();
 }
 
 function toggleAnswer() {
   const q = questions[currentIndex];
   const panel = document.getElementById('answerPanel');
-  panel.textContent = panel.textContent ? "" : `【正解】 ${q.answer}`;
+  if (panel.style.display === 'block') {
+    panel.style.display = 'none';
+  } else {
+    panel.textContent = `【正解】 ${q.answer}`;
+    panel.style.display = 'block';
+  }
+}
+
+function togglePushPoint() {
+  const q = questions[currentIndex];
+  const panel = document.getElementById('pushPointPanel');
+  if (isPushRevealed) {
+    isPushRevealed = false;
+    panel.style.display = 'none';
+    renderQuestionText();
+  } else {
+    // 押しポイント公開時は未公開の文字があれば全文表示してから位置を示す
+    if (revealedCount < q.chars.length) {
+      revealedCount = q.chars.length;
+    }
+    isPushRevealed = true;
+    const pushCount = q.pushCharCount || 1;
+    const pushText = q.chars.slice(0, pushCount).join('');
+    panel.innerHTML = `
+      <span class="push-point-label">⚡ 過去の僕の押しポイント（${pushCount}文字目）</span>
+      <span class="push-point-quote">「${escapeHtml(pushText)}／」</span>
+    `;
+    panel.style.display = 'block';
+    playPushRevealSound();
+    renderQuestionText();
+  }
 }
 
 function nextQuestion() {
