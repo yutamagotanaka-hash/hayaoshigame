@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>早押しクイズ 音声同期エディタ</title>
+<style>
+  body { font-family: 'Helvetica Neue', Arial, sans-serif; background: #1e1e2e; color: #cdd6f4; margin: 0; padding: 20px; }
+  .container { max-width: 1000px; margin: 0 auto; }
+  h1 { color: #89b4fa; border-bottom: 2px solid #313244; padding-bottom: 10px; }
+  .card { background: #313244; padding: 20px; border-radius: 8px; margin-bottom: 20px; }
+  label { display: block; margin-bottom: 5px; font-weight: bold; color: #a6adc8; }
+  input[type="text"], textarea { width: 100%; padding: 10px; border-radius: 5px; border: 1px solid #45475a; background: #181825; color: #fff; font-size: 16px; box-sizing: border-box; margin-bottom: 15px; }
+  button { background: #89b4fa; color: #11111b; border: none; padding: 10px 18px; border-radius: 5px; font-weight: bold; cursor: pointer; font-size: 14px; margin-right: 8px; transition: 0.2s; }
+  button:hover { background: #b4befe; }
+  button.danger { background: #f38ba8; }
+  button.success { background: #a6e3a1; }
+  canvas { width: 100%; height: 120px; background: #11111b; border-radius: 5px; cursor: pointer; display: block; margin: 10px 0; }
+  .char-grid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 15px; }
+  .char-box { background: #181825; border: 1px solid #45475a; padding: 8px; border-radius: 5px; text-align: center; min-width: 45px; cursor: pointer; }
+  .char-box.active { border-color: #f9e2af; background: #3b382b; }
+  .char-box .char { font-size: 20px; font-weight: bold; display: block; }
+  .char-box .time { font-size: 11px; color: #a6adc8; }
+  .question-list { list-style: none; padding: 0; }
+  .question-list li { background: #181825; padding: 12px; margin-bottom: 8px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; }
+  .controls { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>🎙️ 早押しクイズ 音声同期エディタ</h1>
+
+  <div class="card">
+    <label>1. 音声ファイルを選択 (MP3 / WAV / OGG)</label>
+    <input type="file" id="audioInput" accept="audio/*">
+
+    <label>2. 問題文（一文字ずつ同期されます）</label>
+    <textarea id="questionText" rows="2" placeholder="例：日本で一番高い山は富士山ですが、二番目に高い山は何でしょう？"></textarea>
+
+    <label>3. 答え・解説（出題画面のオペレーター確認用）</label>
+    <input type="text" id="answerText" placeholder="例：北岳">
+
+    <button onclick="initSync()">文字と音声をセットして同期開始</button>
+  </div>
+
+  <div class="card" id="syncArea" style="display:none;">
+    <h3>4. タイミング同期（再生中に Enterキー で次の文字を打刻）</h3>
+    <div class="controls">
+      <button onclick="togglePlay()" id="playBtn">▶ 再生 / 一時停止</button>
+      <button onclick="resetAudio()">⏮ 最初から</button>
+      <button onclick="autoDistribute()">⚡ 均等に仮配置</button>
+      <span id="timeDisplay" style="font-family: monospace; font-size: 16px;">0.00s / 0.00s</span>
+    </div>
+    <canvas id="waveformCanvas"></canvas>
+    <p style="font-size: 13px; color: #a6adc8;">※波形クリックでシーク。下の文字マスをクリックすると微調整できます。</p>
+    <div class="char-grid" id="charGrid"></div>
+    <div style="margin-top: 20px;">
+      <button class="success" onclick="saveQuestionToList()">＋ この問題をリストに追加</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>📦 登録済み問題リスト (<span id="qCount">0</span>問)</h3>
+    <ul class="question-list" id="questionList"></ul>
+    <div style="margin-top: 15px;">
+      <button class="success" onclick="exportJSON()">💾 出題用JSONファイルをダウンロード</button>
+      <label style="display:inline-block; margin-left:15px; cursor:pointer; color:#89b4fa;">
+        📂 既存のJSONを読み込んで編集
+        <input type="file" accept=".json" onchange="importJSON(event)" style="display:none;">
+      </label>
+    </div>
+  </div>
+</div>
+
+<script>
+let audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+let audioBuffer = null;
+let audioBase64 = "";
+let audioElement = new Audio();
+let chars = [];
+let timestamps = [];
+let currentTapIndex = 0;
+let questions = [];
+let animId = null;
+
+document.getElementById('audioInput').addEventListener('change', async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => { audioBase64 = reader.result; };
+  reader.readAsDataURL(file);
+
+  const arrayBuffer = await file.arrayBuffer();
+  audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+  audioElement.src = URL.createObjectURL(file);
+  drawWaveform();
+});
+
+function initSync() {
+  const text = document.getElementById('questionText').value.trim();
+  if (!text || !audioBuffer) {
+    alert("音声ファイルと問題文の両方を入力してください。");
+    return;
+  }
+  chars = Array.from(text);
+  const duration = audioBuffer.duration;
+  timestamps = chars.map((_, i) => Number(((duration / chars.length) * i).toFixed(2)));
+  currentTapIndex = 0;
+  document.getElementById('syncArea').style.display = 'block';
+  renderCharGrid();
+  drawWaveform();
+}
+
+function autoDistribute() {
+  if (!audioBuffer || chars.length === 0) return;
+  const duration = audioBuffer.duration;
+  timestamps = chars.map((_, i) => Number(((duration / chars.length) * i).toFixed(2)));
+  renderCharGrid();
+  drawWaveform();
+}
+
+function renderCharGrid() {
+  const grid = document.getElementById('charGrid');
+  grid.innerHTML = '';
+  chars.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'char-box' + (idx === currentTapIndex ? ' active' : '');
+    div.innerHTML = `<span class="char">${c}</span><span class="time">${timestamps[idx]}s</span>`;
+    div.onclick = () => {
+      currentTapIndex = idx;
+      const newTime = prompt(`「${c}」の開始時間（秒）を入力:`, timestamps[idx]);
+      if (newTime !== null && !isNaN(parseFloat(newTime))) {
+        timestamps[idx] = Number(parseFloat(newTime).toFixed(2));
+      }
+      renderCharGrid();
+      drawWaveform();
+    };
+    grid.appendChild(div);
+  });
+}
+
+window.addEventListener('keydown', (e) => {
+  if (document.activeElement.tagName === 'TEXTAREA' || document.activeElement.tagName === 'INPUT') return;
+  if (e.key === 'Enter' && !audioElement.paused) {
+    e.preventDefault();
+    if (currentTapIndex < chars.length) {
+      timestamps[currentTapIndex] = Number(audioElement.currentTime.toFixed(2));
+      currentTapIndex++;
+      renderCharGrid();
+      drawWaveform();
+    }
+  }
+});
+
+function togglePlay() {
+  if (audioElement.paused) {
+    audioElement.play();
+    updateLoop();
+  } else {
+    audioElement.pause();
+    cancelAnimationFrame(animId);
+  }
+}
+
+function resetAudio() {
+  audioElement.pause();
+  audioElement.currentTime = 0;
+  currentTapIndex = 0;
+  renderCharGrid();
+  drawWaveform();
+}
+
+function updateLoop() {
+  drawWaveform();
+  if (!audioElement.paused) {
+    animId = requestAnimationFrame(updateLoop);
+  }
+}
+
+const canvas = document.getElementById('waveformCanvas');
+const ctx = canvas.getContext('2d');
+
+canvas.addEventListener('click', (e) => {
+  if (!audioBuffer) return;
+  const rect = canvas.getBoundingClientRect();
+  const ratio = (e.clientX - rect.left) / rect.width;
+  audioElement.currentTime = ratio * audioBuffer.duration;
+  drawWaveform();
+});
+
+function drawWaveform() {
+  if (!audioBuffer) return;
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  const data = audioBuffer.getChannelData(0);
+  const step = Math.ceil(data.length / canvas.width);
+  const amp = canvas.height / 2;
+
+  ctx.fillStyle = '#11111b';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+  ctx.strokeStyle = '#89b4fa';
+  ctx.beginPath();
+  for (let i = 0; i < canvas.width; i++) {
+    let min = 1.0, max = -1.0;
+    for (let j = 0; j < step; j++) {
+      const datum = data[(i * step) + j];
+      if (datum < min) min = datum;
+      if (datum > max) max = datum;
+    }
+    ctx.moveTo(i, (1 + min) * amp);
+    ctx.lineTo(i, (1 + max) * amp);
+  }
+  ctx.stroke();
+
+  timestamps.forEach((t, idx) => {
+    const x = (t / audioBuffer.duration) * canvas.width;
+    ctx.strokeStyle = idx === currentTapIndex ? '#f9e2af' : 'rgba(166, 227, 161, 0.5)';
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, canvas.height);
+    ctx.stroke();
+  });
+
+  const playX = (audioElement.currentTime / audioBuffer.duration) * canvas.width;
+  ctx.strokeStyle = '#f38ba8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(playX, 0);
+  ctx.lineTo(playX, canvas.height);
+  ctx.stroke();
+  ctx.lineWidth = 1;
+
+  document.getElementById('timeDisplay').textContent = 
+    `${audioElement.currentTime.toFixed(2)}s / ${audioBuffer.duration.toFixed(2)}s`;
+}
+
+function saveQuestionToList() {
+  const answer = document.getElementById('answerText').value.trim();
+  questions.push({
+    text: chars.join(''),
+    chars: [...chars],
+    timestamps: [...timestamps],
+    answer: answer,
+    audioBase64: audioBase64
+  });
+  renderQuestionList();
+  alert("問題リストに追加しました！");
+}
+
+function renderQuestionList() {
+  const list = document.getElementById('questionList');
+  document.getElementById('qCount').textContent = questions.length;
+  list.innerHTML = '';
+  questions.forEach((q, idx) => {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <span><strong>Q${idx + 1}.</strong> ${q.text} <small style="color:#a6e3a1;">(答: ${q.answer})</small></span>
+      <button class="danger" onclick="deleteQuestion(${idx})">削除</button>
+    `;
+    list.appendChild(li);
+  });
+}
+
+function deleteQuestion(idx) {
+  questions.splice(idx, 1);
+  renderQuestionList();
+}
+
+function exportJSON() {
+  if (questions.length === 0) return alert("問題が1問も登録されていません。");
+  const blob = new Blob([JSON.stringify(questions)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = "quiz_stage_data.json";
+  a.click();
+}
+
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    questions = JSON.parse(reader.result);
+    renderQuestionList();
+  };
+  reader.readAsText(file);
+}
+</script>
+</body>
+</html>
